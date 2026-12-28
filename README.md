@@ -1,10 +1,5 @@
 # Wealth-Advisor-Debrief-Service-Assist-Console
-Wealth Advisor Debrief & Service Assist Console
-
 Turns a client meeting transcript into proposed account actions and a follow-up email. Nothing reaches the CRM until an advisor approves it.
-
-Transcript -> extract actions -> check account rules -> draft email -> human approval -> CRM + audit log
-
 The problem (Morgan Stanley use case)
 
 After each client meeting, a financial advisor has to write up notes, list action items, email the client and update the CRM. In June 2024, Morgan Stanley Wealth Management announced AI @ Morgan Stanley Debrief for this work: with client consent, it takes meeting notes, surfaces action items, drafts an email for the advisor to edit and send, and saves a note to Salesforce.
