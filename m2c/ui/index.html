@@ -1,0 +1,87 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wealth Advisor Debrief & Service Assist Console</title>
+<style>
+:root{color-scheme:dark;--bg:#0a111e;--card:#121c2d;--head:#18253a;--field:#0b1424;--line:#2b3b55;--ink:#e8eef8;--dim:#93a3bd;--blue:#2469e8;--sky:#5cb0ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:16px;align-items:center;padding:14px 28px;border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0}h2{font-size:15px;margin:0;padding:14px 16px;background:var(--head);border-bottom:1px solid var(--line)}
+.pill{border:1px solid var(--line);border-radius:20px;padding:2px 10px;font-size:12px;color:var(--sky)}.dim{color:var(--dim)}.right{margin-left:auto}
+main{display:grid;grid-template-columns:2fr 3fr;gap:18px;padding:28px}@media(max-width:860px){main{grid-template-columns:1fr;padding:12px}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}.gate{border-top:3px solid var(--sky)}.log{grid-column:1/-1}.in{padding:16px}
+label{display:block;color:var(--dim);font-size:12px;margin:12px 0 4px}
+select,textarea,input{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:9px}
+button{font:600 14px inherit;font-family:inherit;color:#fff;background:var(--blue);border:1px solid var(--blue);border-radius:6px;padding:10px;cursor:pointer;width:100%;margin-top:12px}
+button.alt{background:var(--head);border-color:var(--line)}button:disabled{opacity:.4;cursor:not-allowed}.row{display:flex;gap:10px}
+.stat{flex:1;background:var(--head);border:1px solid var(--line);border-radius:6px;padding:8px 10px}.stat b{display:block;font-size:16px;color:var(--sky)}
+#alert{margin-top:12px;padding:10px;border:1px solid var(--line);border-radius:6px;background:#10283c}#msg{color:#ff9a92;min-height:20px}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:pre-line}th{color:var(--dim);font-size:12px}
+button:not(:disabled):hover{filter:brightness(1.2)}button:not(:disabled):active{transform:scale(.98)}
+</style>
+<header><h1>Wealth Advisor Debrief &amp; Service Assist Console</h1><span class="pill" id="online">Connecting</span>
+<span class="dim">Operations / Advisor Workspace / HITL Review Gate</span><span class="pill right" id="ping">API</span><span class="pill">Robert Miller, CFP</span></header>
+<main>
+<section><h2>1. Transcript Ingestion</h2><div class="in">
+<select id="client" aria-label="Client"></select>
+<p class="dim" id="info"></p><label for="text">Meeting transcript</label><textarea id="text" rows="13">Advisor: Hi Rohan, great catching up on your Q4 portfolio review.
+
+Rohan: Thanks! Since our second child was born last month, I want to add my son Aarav Mehta as a secondary beneficiary on my account. Also, please transfer $15,000 from my available cash balance to my linked external checking account next week.
+
+Advisor: Understood, Rohan. I'll get that set up and send a follow-up email.</textarea>
+<button id="go">Run Debrief &amp; Service Assist</button><p id="msg" role="alert"></p></div></section>
+<section class="gate"><h2>2. Mandatory Advisor Review Gate</h2><div class="in">
+<div class="row"><div class="stat">Client<b id="name"></b></div><div class="stat">Total AUM<b id="aum"></b></div><div class="stat">Available cash<b id="cash"></b></div></div>
+<div id="alert">Run a debrief to see proposed actions.</div>
+<label for="summary">CRM meeting summary</label><textarea id="summary" rows="4"></textarea>
+<label for="payload">Service assist payload</label><textarea id="payload" rows="3" readonly></textarea>
+<label for="email">Client follow-up email draft</label><textarea id="email" rows="7"></textarea>
+<div class="row"><button id="yes" disabled>Approve &amp; Commit to CRM</button><button id="no" class="alt" disabled>Reject / Flag for Review</button></div></div></section>
+<section class="log"><h2>3. Compliance &amp; CRM Audit Log</h2><div class="scroll"><table><thead><tr><th>Record ID<th>Client<th>Action type<th>Parameters<th>Status<th>Timestamp<th>Operator</tr></thead><tbody id="log"></tbody></table></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),money=n=>"$"+Number(n||0).toLocaleString("en-US");
+let clients=[],current=null;
+const T={
+ "CL-101": "Advisor: Good to see you, Rohan.\n\nRohan: Since our second child was born last month, I want to add my son Aarav Mehta as a secondary beneficiary on my account. Also, please transfer $15,000 from my available cash balance to my linked external checking account next week.\n\nAdvisor: Understood, Rohan. I'll follow up by email.",
+ "CL-204": "Advisor: Good to see you, Sarah.\n\nSarah: I'm getting closer to retirement, so please rebalance my portfolio to 60/40 conservative growth. Can you schedule a review in March?\n\nAdvisor: Understood, Sarah. I'll follow up by email.",
+ "CL-118": "Advisor: Good to see you, Marcus.\n\nMarcus: We moved to 1024 Elm St last week. Please send me a confirmation once it is updated.\n\nAdvisor: Understood, Marcus. I'll follow up by email.",
+ "C001": "Advisor: Good to see you, Priya.\n\nPriya: I want to add my daughter Anika Sharma as a beneficiary. Please transfer $8,000 to my savings account.\n\nAdvisor: Understood, Priya. I'll follow up by email.",
+ "C002": "Advisor: Good to see you, David.\n\nDavid: Please wire $25,000 to my checking account for a house deposit.\n\nAdvisor: Understood, David. I'll follow up by email.",
+ "C003": "Advisor: Good to see you, Ananya.\n\nAnanya: Please move $20,000 to my checking account. Send me the fee schedule.\n\nAdvisor: Understood, Ananya. I'll follow up by email.",
+ "C004": "Advisor: Good to see you, Vikram.\n\nVikram: Please rebalance toward bonds this quarter. Can you schedule a call with my accountant?\n\nAdvisor: Understood, Vikram. I'll follow up by email.",
+ "C005": "Advisor: Good to see you, Emily.\n\nEmily: I want to add my husband Daniel Carter as a beneficiary. Please transfer $50,000 to my trust checking account.\n\nAdvisor: Understood, Emily. I'll follow up by email.",
+ "C006": "Advisor: Good to see you, James.\n\nJames: My address has changed to 88 Cedar Lane. Please transfer $3,000 to my checking account.\n\nAdvisor: Understood, James. I'll follow up by email.",
+ "C007": "Advisor: Good to see you, Neha.\n\nNeha: I want to add my son Ishaan Verma as a beneficiary. Can you send the signed form steps?\n\nAdvisor: Understood, Neha. I'll follow up by email.",
+ "C008": "Advisor: Good to see you, Carlos.\n\nCarlos: Please transfer $12,500 to my checking account next week. Can you schedule a tax planning session?\n\nAdvisor: Understood, Carlos. I'll follow up by email.",
+ "C009": "Advisor: Good to see you, Mei.\n\nMei: Please rebalance my trust toward international funds. Also wire $40,000 to my linked account.\n\nAdvisor: Understood, Mei. I'll follow up by email."
+};
+const fill=()=>{$("#text").value=T[$("#client").value]||""};
+async function api(url,body){
+  const t=performance.now(),r=await fetch(url,body&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  $("#ping").textContent=`API Connected (${Math.round(performance.now()-t)}ms)`;$("#online").textContent="Pipeline Online";
+  const d=await r.json();if(!r.ok)throw Error(typeof d.detail==="string"?d.detail:"Check the form and try again.");return d}
+const run=async f=>{$("#msg").textContent="";try{await f()}catch(e){$("#msg").textContent=e.message}};
+function reset(){current=null;const c=clients.find(c=>c.id===$("#client").value);
+  $("#name").textContent=c.name;$("#info").textContent=`${c.city} · ${c.risk_profile} risk · client since ${c.client_since}`;$("#aum").textContent=money(c.aum);$("#cash").textContent=money(c.cash);
+  for(const i of ["summary","payload","email"]){$("#"+i).value="";$("#"+i).disabled=false}
+  $("#yes").disabled=$("#no").disabled=true;$("#alert").textContent="Run a debrief to see proposed actions."}
+function show(m){current=m.id;
+  const acts=m.actions.filter(a=>a.kind!=="email_draft"),mail=m.actions.find(a=>a.kind==="email_draft"),pending=m.actions.some(a=>a.status==="pending");
+  $("#summary").value=m.summary;$("#email").value=mail.payload.body;
+  $("#payload").value=acts.map(a=>a.kind.toUpperCase()+": "+a.label).join("\n");
+  $("#summary").disabled=$("#email").disabled=!pending;
+  $("#yes").disabled=!pending||m.actions.some(a=>a.blocked);$("#no").disabled=!pending;
+  $("#alert").textContent=pending?"⚠ Advisor sign-off required. "+acts.map(a=>(a.blocked?"BLOCKED: ":"")+a.checks.join(" ")).join(" "):"This meeting has already been decided."}
+async function log(){const tb=$("#log");tb.replaceChildren();
+  for(const r of await api("/audit")){const tr=tb.insertRow();
+    for(const v of ["REC-"+(89000+r.rec),`${r.name} (${r.client_id})`,r.kinds.toUpperCase(),r.summary,r.status==="approved"?"SYNCED":"REJECTED",r.decided_at+" UTC",r.reviewer])tr.insertCell().textContent=v}
+  if(!tb.rows.length){const c=tb.insertRow().insertCell();c.colSpan=7;c.textContent="No decisions yet."}}
+async function decide(approve){
+  await api(`/meetings/${current}/decide`,{approve,reviewer:"R. Miller",summary:$("#summary").value,body:$("#email").value});
+  show(await api("/meetings/"+current));await log()}
+$("#client").onchange=()=>{fill();reset()};$("#text").oninput=reset;
+$("#go").onclick=async()=>{const go=$("#go"),label=go.textContent;go.disabled=true;go.textContent="Running debrief…";
+  await run(async()=>{const {meeting_id}=await api("/meetings",{client_id:$("#client").value,transcript:$("#text").value});
+    show(await api("/meetings/"+meeting_id));$(".gate").scrollIntoView({behavior:"smooth",block:"start"});$("#msg").textContent="Debrief ready. Check the review gate."});
+  go.disabled=false;go.textContent=label};
+$("#yes").onclick=()=>run(()=>decide(true));$("#no").onclick=()=>run(()=>decide(false));
+run(async()=>{clients=await api("/clients");for(const c of clients)$("#client").add(new Option(`${c.id} — ${c.name} (${money(c.aum)} AUM)`,c.id));$("#client").value="CL-101";fill();reset();await log()});
+</script></html>
